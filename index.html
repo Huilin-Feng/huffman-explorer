@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huffman Compression Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab instrument shown in a seminar, exact and calm
+   IDEA a strip of punched paper tape: every symbol costs a run of bits, and the tape gets shorter
+   PICTURE the live result: message length bars (original, fixed, Huffman, + tree) and the bit tape itself
+   COLOUR white ground, ink #101418, one yellow slab #ffd84a behind the key figure, slate for the quiet parts
+   TYPE Manrope 800 for figures and titles, Manrope text, JetBrains Mono for bits only
+   LAYOUT laptop: input left, result slab and bars right; then tape, table + decoder, experiment, checks. Phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6675,#9aa5b3);--line:light-dark(#dfe3e8,#2a313a);--panel:light-dark(#f5f6f8,#171c22);--y:#ffd84a;--yink:#101418;--a:light-dark(#2b4a6f,#8fb3dc);--bad:light-dark(#c2361f,#ff8a73);--good:light-dark(#1d7a46,#6fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance;font-weight:800}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:800;text-wrap:balance}
+p{margin:0 0 10px;max-width:68ch}
+.lede{color:var(--soft);margin-bottom:22px}
+.mono,code{font-family:"JetBrains Mono",ui-monospace,monospace}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{font-weight:700;display:block;margin-bottom:6px}
+textarea{width:100%;font:16px/1.45 "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;resize:vertical}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.small{color:var(--soft);font-size:14px;margin:10px 0 0}
+.slab{background:var(--y);color:var(--yink);border-radius:10px;padding:18px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 20px;align-items:center}
+.big{font-size:clamp(48px,7vw,76px);font-weight:800;line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.slab p{margin:0;font-weight:500}
+.slab b{font-weight:800}
+.bars{margin-top:18px;display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:11.5em minmax(0,1fr) 6.5em;gap:10px;align-items:center}
+.bar .t{font-weight:600;font-size:15px;line-height:1.2}
+.bar .t small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.track{height:22px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:4px;overflow:hidden}
+.fill{height:100%;background:var(--soft);border-radius:4px;transition:width .35s ease}
+.fill.h{background:var(--ink)}.fill.hd{background:repeating-linear-gradient(90deg,var(--ink) 0 6px,var(--soft) 6px 9px)}.fill.e{background:var(--y)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-top:18px}
+.fact{border-top:2px solid var(--ink);padding-top:6px}
+.fact b{display:block;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fact span{color:var(--soft);font-size:14px}
+.tape{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.cell{display:grid;justify-items:center;border-radius:6px;padding:4px 6px 5px;background:var(--panel);border:1px solid var(--line)}
+.cell .c{font-weight:800;font-size:17px;line-height:1.2}
+.cell .b{font:600 14px "JetBrains Mono",monospace;letter-spacing:.06em;color:var(--a)}
+.cell.hot{background:var(--y);border-color:var(--y);color:var(--yink)}.cell.hot .b{color:var(--yink)}
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:28px;align-items:start}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:700;color:var(--soft);font-size:14px}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+td{font-variant-numeric:tabular-nums}
+td.code{font-family:"JetBrains Mono",monospace;color:var(--a);font-weight:600;text-align:left}
+td.pred{white-space:normal;min-width:18em;color:var(--soft);text-align:left}
+tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--ink)}
+.sym{font-weight:800}
+.out{font-family:"JetBrains Mono",monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px;overflow-wrap:anywhere;margin-top:10px}
+.err{color:var(--bad);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.neg{color:var(--bad)}.pos{color:var(--good)}
+.mini{display:inline-block;height:10px;background:var(--ink);border-radius:2px;vertical-align:middle;margin-right:6px}
+.mini.n{background:var(--bad)}
+.checks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}
+.checks li{display:grid;grid-template-columns:2.2em minmax(0,1fr);align-items:start}
+.checks .ok{color:var(--good);font-weight:800}.checks .no{color:var(--bad);font-weight:800}
+.demo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;border:2px solid var(--ink);border-radius:10px;padding:12px 14px;margin:0 0 22px}
+.demo .steps{display:flex;flex-wrap:wrap;gap:6px}
+.demo .steps button{min-height:40px;padding:0 12px;font-size:14px}
+.demo .say{grid-column:1/-1;font-size:18px;line-height:1.4;font-weight:600;min-height:2.8em}
+.demo .say b{background:var(--y);color:var(--yink);padding:0 4px;border-radius:3px}
+.demo .nav{display:flex;gap:6px}
+.demo .tag{font-weight:800}
+@media(max-width:600px){.demo{grid-template-columns:minmax(0,1fr)}.demo .say{font-size:16px}}
+.alt{background:var(--panel);border-block:1px solid var(--line)}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 5.5em}.bar .track{grid-column:1/-1;grid-row:2}.slab{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Huffman Compression Explorer</h1>
+  <p class="lede">Type any text or pick a test input. The page builds the Huffman code, encodes and decodes the message, and compares its length with fixed-length codes and the entropy limit.</p>
+  <div class="demo" id="demo">
+    <span class="tag">Seminar demo</span>
+    <div class="steps" id="steps" role="group" aria-label="Demo steps"></div>
+    <div class="nav"><button type="button" id="prev" aria-label="Previous step">←</button><button type="button" id="next">Next →</button></div>
+    <p class="say" id="say" aria-live="polite">Press Next to walk through the four demo steps. Each step loads one input and states what it shows.</p>
+  </div>
+  <div class="top">
+    <div class="panel">
+      <label for="txt">Input text</label>
+      <textarea id="txt" rows="6" spellcheck="false"></textarea>
+      <div class="presets" id="presets" role="group" aria-label="Test inputs"></div>
+      <p class="small" id="predict"></p>
+    </div>
+    <div>
+      <div class="slab" aria-live="polite">
+        <div class="big" id="big">0%</div>
+        <p id="bigText"></p>
+      </div>
+      <div class="bars" id="bars"></div>
+      <div class="facts" id="facts"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>The message as bits</h2>
+  <p class="lede" id="tapeNote">Each symbol is replaced by its code word. Frequent symbols get short codes; the most common one is highlighted.</p>
+  <div class="tape" id="tape"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Code table</h2>
+    <p class="lede">Cost of the message = sum of count × code length. Huffman makes this sum as small as any prefix code can.</p>
+    <div class="scroll"><table id="codes"></table></div>
+  </div>
+  <div class="panel" id="decoder">
+    <h2>Decoder</h2>
+    <p class="small" style="margin:0 0 10px">Paste bits and decode them with the current tree. Because no code word is a prefix of another, the decoder never needs separators.</p>
+    <label for="bits">Bits</label>
+    <textarea id="bits" rows="5" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="dec" type="button">Decode</button>
+      <button id="fill" type="button">Use encoded message</button>
+      <button id="flip" type="button">Flip one bit</button>
+    </div>
+    <div class="out" id="decOut" aria-live="polite"></div>
+    <p class="small" id="decNote"></p>
+  </div>
+</div></section>
+
+<section class="band alt" id="experiment"><div class="wrap">
+  <h2>Experiment: which inputs compress well?</h2>
+  <p class="lede">Every test input, measured, including three everyday short words. "vs fixed" compares with the fair baseline, a ⌈log₂ k⌉-bit code for the same k symbols. "With tree" also counts the bits needed to send the tree to the receiver.</p>
+  <div class="scroll"><table id="exp"></table></div>
+  <div class="row"><button id="copy" type="button">Copy table as CSV</button><span class="small" id="copied" style="margin:auto 0"></span></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>What the numbers show</h2>
+    <p><b>Skew is what Huffman exploits.</b> When every symbol is equally common (the uniform input), every code is 3 bits and Huffman exactly ties a fixed-length code. Its gain grows as the counts get more uneven.</p>
+    <p><b>Average length stays between H and H + 1.</b> Every input with two or more symbols lands just above its entropy H. It cannot reach H exactly because each code word is a whole number of bits.</p>
+    <p><b>Short words gain little over a fair baseline.</b> Against a fixed ⌈log₂ k⌉-bit code, banana saves 25%, but mississippi saves only 4.5% and hello world 3%: with few letters and many distinct symbols there is not much skew to exploit.</p>
+    <p><b>The tree has a cost.</b> For short texts or large alphabets (hello world, the 3-letter text, the random input), sending the tree costs more than the encoding saves. So Huffman pays off on long, skewed inputs.</p>
+    <p><b>Edge cases.</b> A single-symbol text gives a one-leaf tree with an empty code, so it gets a 1-bit code by hand. Fibonacci counts give the deepest possible tree: a chain with codes up to k − 1 bits.</p>
+  </div>
+  <div class="panel">
+    <h2>Verification</h2>
+    <p class="small" style="margin:0">Run live in your browser every time the page loads.</p>
+    <ul class="checks" id="checks"></ul>
+  </div>
+</div></section>
+
+<script src="huffman.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const show = (ch) => esc(ch === ' ' ? '␣' : ch === '\n' ? '↵' : ch === '\t' ? '⇥' : ch);
+  const fmt = (x) => x.toLocaleString('en-US');
+  const pct = (a, b) => 100 * (1 - a / b);
+  const pctTxt = (v) => Math.abs(v).toFixed(1) + '%';
+  let model = null, stats = null, encoded = '', active = 'english';
+
+  $('presets').innerHTML = Huff.presets.map((p) => `<button type="button" data-id="${p.id}" aria-pressed="false">${esc(p.name)}</button>`).join('');
+
+  function update() {
+    const text = $('txt').value;
+    for (const b of $('presets').children) b.setAttribute('aria-pressed', b.dataset.id === active);
+    const pre = Huff.presets.find((p) => p.id === active);
+    $('predict').textContent = pre ? 'Prediction: ' + pre.predict : 'Your own text.';
+    model = Huff.build(text);
+    if (!model) {
+      $('big').textContent = '—'; $('bigText').textContent = 'Type some text to see its Huffman code.';
+      for (const id of ['bars', 'facts', 'tape', 'codes']) $(id).innerHTML = '';
+      $('bits').value = ''; $('decOut').textContent = ''; $('decNote').textContent = '';
+      return;
+    }
+    stats = Huff.stats(text, model);
+    encoded = Huff.encode(text, model.codes);
+    const s = stats, save = pct(s.huff, s.utf8);
+    $('big').textContent = Math.round(save) + '%';
+    $('bigText').innerHTML = `smaller than UTF-8: <b>${fmt(s.huff)} bits</b> instead of <b>${fmt(s.utf8)}</b>. Counting the tree, ${fmt(s.huff + s.header)} bits (${pct(s.huff + s.header, s.utf8) >= 0 ? pctTxt(pct(s.huff + s.header, s.utf8)) + ' smaller' : pctTxt(pct(s.huff + s.header, s.utf8)) + ' larger'}).`;
+
+    const rows = [
+      ['Original', 'UTF-8 bytes × 8', s.utf8, ''],
+      ['Fixed-length', `${s.fixedLen} bits per symbol`, s.fixed, ''],
+      ['Huffman', 'message only', s.huff, 'h'],
+      ['Huffman + tree', `+ ${fmt(s.header)} bits of tree`, s.huff + s.header, 'hd'],
+      ['Entropy limit', 'n × H, no code beats it', Math.round(s.n * s.H), 'e'],
+    ];
+    const max = Math.max(...rows.map((r) => r[2]));
+    $('bars').innerHTML = rows.map(([t, sub, v, c]) => `<div class="bar"><div class="t">${t}<small>${sub}</small></div><div class="track"><div class="fill ${c}" style="width:${(100 * v / max).toFixed(2)}%"></div></div><div class="v">${fmt(v)} bits</div></div>`).join('');
+
+    $('facts').innerHTML = [
+      [fmt(s.n), 'symbols, n'], [fmt(s.k), 'distinct symbols, k'],
+      [s.L.toFixed(3), 'avg bits per symbol, L'], [s.H.toFixed(3), 'entropy H, bits'],
+      [s.maxLen, 'longest code, bits'],
+    ].map(([v, l]) => `<div class="fact"><b>${v}</b><span>${l}</span></div>`).join('');
+
+    const top = [...model.freq.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const chars = [...text], N = 60;
+    $('tape').innerHTML = chars.slice(0, N).map((ch) => `<div class="cell${ch === top ? ' hot' : ''}"><span class="c">${show(ch)}</span><span class="b">${model.codes.get(ch)}</span></div>`).join('');
+    $('tapeNote').textContent = `Each symbol is replaced by its code word. The most common symbol (${top === ' ' ? 'space' : top}) is highlighted.` + (chars.length > N ? ` First ${N} of ${fmt(chars.length)} symbols shown.` : '');
+
+    const list = model.syms.map((x) => ({ x, c: model.freq.get(x), code: model.codes.get(x) })).sort((a, b) => b.c - a.c || a.code.length - b.code.length);
+    $('codes').innerHTML = `<thead><tr><th class="l">Symbol</th><th>Count</th><th>p</th><th class="l">Code</th><th>Length</th><th>Bits</th></tr></thead><tbody>` +
+      list.map((r) => `<tr><td class="sym">${show(r.x)}</td><td>${r.c}</td><td>${(r.c / s.n).toFixed(3)}</td><td class="code">${r.code}</td><td>${r.code.length}</td><td>${fmt(r.c * r.code.length)}</td></tr>`).join('') +
+      `</tbody><tfoot><tr><td>Total</td><td>${fmt(s.n)}</td><td>1.000</td><td></td><td>${s.L.toFixed(2)} avg</td><td>${fmt(s.huff)}</td></tr></tfoot>`;
+
+    $('bits').value = Huff.encode([...text].slice(0, 40).join(''), model.codes);
+    runDecode();
+  }
+
+  function runDecode(note) {
+    const raw = $('bits').value.replace(/\s+/g, '');
+    if (!model) return;
+    try {
+      const out = Huff.decode(raw, model.tree);
+      $('decOut').innerHTML = esc(out) || '<span class="small">No bits yet.</span>';
+      const text = $('txt').value;
+      $('decNote').textContent = note || (raw === encoded ? 'Matches the input text exactly.' : text.startsWith(out) && out ? 'Matches the start of the input text.' : '');
+    } catch (e) {
+      $('decOut').innerHTML = (e.partial ? esc(e.partial) + '<br>' : '') + `<span class="err">${esc(e.message)}</span>`;
+      $('decNote').textContent = note || '';
+    }
+  }
+
+  function experiment() {
+    const rows = Huff.presets.map((p) => { const m = Huff.build(p.text); return { p, s: Huff.stats(p.text, m) }; });
+    const maxAbs = Math.max(...rows.map((r) => Math.abs(pct(r.s.huff + r.s.header, r.s.utf8))));
+    $('exp').innerHTML = `<thead><tr><th class="l">Input</th><th>n</th><th>k</th><th>H</th><th>L</th><th>Huffman bits</th><th>vs UTF-8</th><th>vs fixed</th><th class="l">With tree, vs UTF-8</th><th class="l">Prediction</th></tr></thead><tbody>` +
+      rows.map(({ p, s }) => { const w = pct(s.huff + s.header, s.utf8); return `<tr><td class="sym">${esc(p.name)}</td><td>${s.n}</td><td>${s.k}</td><td>${s.H.toFixed(2)}</td><td>${s.L.toFixed(2)}</td><td>${fmt(s.huff)}</td><td>${pctTxt(pct(s.huff, s.utf8))}</td><td>${pctTxt(pct(s.huff, s.fixed))}</td><td class="l"><span class="mini${w < 0 ? ' n' : ''}" style="width:${(60 * Math.abs(w) / maxAbs).toFixed(1)}px"></span><span class="${w < 0 ? 'neg' : ''}">${w < 0 ? pctTxt(w) + ' larger' : pctTxt(w)}</span></td><td class="pred">${esc(p.predict)}</td></tr>`; }).join('') + '</tbody>';
+    return rows;
+  }
+
+  function verify() {
+    const list = [];
+    const add = (pass, label) => list.push(`<li><span class="${pass ? 'ok' : 'no'}">${pass ? '✓' : '✗'}</span><span>${label}</span></li>`);
+    const clrs = Huff.presets.find((p) => p.id === 'clrs').text, cm = Huff.build(clrs);
+    add(Huff.stats(clrs, cm).huff === 224, 'CLRS Figure 16.5 example costs 224 bits, as in the textbook');
+    const rnd = Huff.seeded(7), inputs = Huff.presets.map((p) => p.text);
+    for (let t = 0; t < 300; t++) { const k = 1 + Math.floor(rnd() * 30), n = 1 + Math.floor(rnd() * 200), sk = rnd() * 3; inputs.push(Array.from({ length: n }, () => String.fromCharCode(33 + Math.floor(k * rnd() ** (1 + sk)))).join('')); }
+    let rt = 0, kr = 0, eb = 0, tie = 0, pf = 0;
+    for (const text of inputs) {
+      const m = Huff.build(text), s = Huff.stats(text, m), b = Huff.encode(text, m.codes), cw = [...m.codes.values()];
+      if (Huff.decode(b, m.tree) === text) rt++;
+      if (cw.every((a) => cw.every((c) => a === c || !c.startsWith(a)))) pf++;
+      if (s.k === 1 || Math.abs(s.kraft - 1) < 1e-9) kr++;
+      if (s.k === 1 || (s.H <= s.L + 1e-9 && s.L < s.H + 1)) eb++;
+      if (Huff.stats(text, Huff.build(text, true)).huff === s.huff) tie++;
+    }
+    const N = inputs.length;
+    add(rt === N, `decode(encode(x)) = x for ${rt} of ${N} inputs (${Huff.presets.length} test inputs + 300 random)`);
+    add(pf === N, `No code word is a prefix of another (${pf} of ${N})`);
+    add(kr === N, `Kraft sum Σ 2^(−length) = 1: the tree is full (${kr} of ${N})`);
+    add(eb === N, `H ≤ L < H + 1 holds (${eb} of ${N})`);
+    add(tie === N, `Breaking ties the other way can change the tree but never the cost (${tie} of ${N})`);
+    $('checks').innerHTML = list.join('');
+  }
+
+  $('presets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; active = b.dataset.id; $('txt').value = Huff.presets.find((p) => p.id === active).text; update(); });
+  $('txt').addEventListener('input', () => { active = null; update(); });
+  $('dec').addEventListener('click', () => runDecode());
+  $('fill').addEventListener('click', () => { $('bits').value = encoded; runDecode(); });
+  $('flip').addEventListener('click', () => {
+    const raw = $('bits').value.replace(/\s+/g, '');
+    if (!raw) return;
+    const i = Math.min(2, raw.length - 1), b = raw.split('');
+    b[i] = b[i] === '0' ? '1' : '0';
+    $('bits').value = b.join('');
+    runDecode(`Bit ${i + 1} flipped. The decoder misreads the next symbols, then usually falls back into step: one error can change several symbols, and the length may change too.`);
+  });
+  $('copy').addEventListener('click', async () => {
+    const rows = Huff.presets.map((p) => { const s = Huff.stats(p.text, Huff.build(p.text)); return [p.name, s.n, s.k, s.H.toFixed(3), s.L.toFixed(3), s.huff, s.utf8, s.fixed, s.header, pct(s.huff, s.utf8).toFixed(1), pct(s.huff, s.fixed).toFixed(1), pct(s.huff + s.header, s.utf8).toFixed(1)]; });
+    const csv = ['input,n,k,H,L,huffman_bits,utf8_bits,fixed_bits,tree_bits,save_vs_utf8_pct,save_vs_fixed_pct,save_with_tree_pct', ...rows.map((r) => r.join(','))].join('\n');
+    try { await navigator.clipboard.writeText(csv); $('copied').textContent = 'Copied.'; } catch (e) { $('copied').textContent = 'Copy was blocked by the browser.'; }
+  });
+
+
+  const load = (id) => { active = id; $('txt').value = Huff.presets.find((p) => p.id === id).text; update(); };
+  const st = (id) => { const t = Huff.presets.find((p) => p.id === id).text; const m = Huff.build(t); return { m, s: Huff.stats(t, m) }; };
+  const steps = [
+    { label: 'banana', run() { load('banana'); const { m, s } = st('banana');
+      return `In "banana", a is half the letters, so it gets the 1-bit code <b>${m.codes.get('a')}</b>; b and n get 2 bits. ${s.huff} bits instead of ${s.fixed} with fixed 2-bit codes: <b>${pctTxt(pct(s.huff, s.fixed))} fewer</b>.`; } },
+    { label: 'Equal counts', run() { load('uniform'); const { s } = st('uniform');
+      return `8 symbols, all equally common: every code is 3 bits, so Huffman saves <b>${pctTxt(pct(s.huff, s.fixed))}</b> over a fixed 3-bit code. No skew, no gain.`; } },
+    { label: 'Too short', run() { load('tiny'); const { s } = st('tiny');
+      return `"hi!" encodes to only ${s.huff} bits, but the receiver also needs the tree: ${s.huff + s.header} bits in all, <b>${pctTxt(pct(s.huff + s.header, s.utf8))} larger</b> than the original ${s.utf8} bits.`; } },
+    { label: 'Takeaway', run() { $('experiment').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return `<b>Huffman's gain depends on how uneven the frequencies are</b>, and the text must be long enough to pay for sending the tree.`; } },
+  ];
+  let cur = -1;
+  $('steps').innerHTML = steps.map((x, i) => `<button type="button" data-i="${i}" aria-pressed="false">${i + 1}. ${x.label}</button>`).join('');
+  const go = (i) => {
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    $('say').innerHTML = steps[cur].run();
+    for (const b of $('steps').children) b.setAttribute('aria-pressed', +b.dataset.i === cur);
+    $('next').textContent = cur === steps.length - 1 ? 'Restart' : 'Next →';
+    if (cur < steps.length - 1) $('demo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  $('steps').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); });
+  $('next').addEventListener('click', () => go(cur === steps.length - 1 ? 0 : cur + 1));
+  $('prev').addEventListener('click', () => go(cur - 1));
+  $('txt').value = Huff.presets[0].text;
+  update();
+  experiment();
+  verify();
+}
+</script>
+</body>
+</html>
